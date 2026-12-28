@@ -35,18 +35,20 @@
       const place = await lookupZip(zip);
       const fields = { hourly: 'snowfall,precipitation,temperature_2m,weather_code,wind_gusts_10m', temperature_unit: 'fahrenheit', wind_speed_unit: 'mph' };
       const separate = cfg.models.filter(m => m.from === 'ensemble');
-      const [fc, ens, alerts, ...extras] = await Promise.allSettled([
+      // The alerts service can take 10+ seconds, so the forecast does not wait for it.
+      const alerts = getJson(`${cfg.alertsUrl}?point=${place.lat.toFixed(4)},${place.lon.toFixed(4)}`).then(a => a.features, () => null);
+      const [fc, ens, ...extras] = await Promise.allSettled([
         getJson(`${cfg.forecastUrl}?${query(place, { ...fields, models: cfg.models.filter(m => !m.from).map(m => m.id).join() })}`),
         getJson(`${cfg.ensembleUrl}?${query(place, { hourly: 'snowfall', models: cfg.ensembles.map(m => m.id).join() })}`),
-        getJson(`${cfg.alertsUrl}?point=${place.lat.toFixed(4)},${place.lon.toFixed(4)}`),
         ...separate.map(m => getJson(`${cfg.ensembleUrl}?${query(place, { ...fields, models: m.id })}`))
       ]);
       if (mine !== request) return;
       if (fc.status === 'rejected') throw new UserError(fc.reason.status === 429 ? 'The forecast service has hit its request limit. Try again later.' : 'The forecast service is not responding. Try again in a minute.');
       const raw = extras.reduce((r, x, i) => x.status === 'fulfilled' ? engine.mergeModel(r, x.value, separate[i].id) : r, fc.value);
-      state = { place, now: Date.now() / 1000, fc: engine.parseForecast(raw, cfg.models), ens: ens.status === 'fulfilled' ? ens.value : null, alerts: alerts.status === 'fulfilled' ? alerts.value.features : null };
+      state = { place, now: Date.now() / 1000, fc: engine.parseForecast(raw, cfg.models), ens: ens.status === 'fulfilled' ? ens.value : null, alerts: undefined };
       store.set('ps-zip', zip); history.replaceState(null, '', `#${zip}`);
       $('result').hidden = false; setStatus(''); render();
+      alerts.then(list => { if (mine === request) { state.alerts = list; renderAlerts(); } });
     } catch (e) {
       if (mine !== request) return;
       if (!(e instanceof UserError)) console.error(e);
@@ -90,6 +92,7 @@
 
   function renderAlerts() {
     const box = $('alerts'); box.replaceChildren();
+    if (state.alerts === undefined) { box.append(el('p', { className: 'alert quiet', textContent: 'Checking National Weather Service alerts...' })); return; }
     if (!state.alerts) { box.append(el('p', { className: 'alert quiet', textContent: 'National Weather Service alerts did not load. Check weather.gov for warnings.' })); return; }
     state.alerts.map(a => a.properties).filter(p => /winter|snow|ice|freez|blizzard|frost|cold|squall|chill/i.test(p.event)).forEach(p => {
       const end = p.ends || p.expires;
