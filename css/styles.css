@@ -19,7 +19,7 @@ h1,h2,p{margin:0}h1{font-size:28px;line-height:1.2;letter-spacing:-.02em;text-wr
 select{padding:0 10px;border:1px solid var(--axis);background:var(--surface);color:var(--ink)}
 .outlook{display:grid;grid-template-columns:auto 1fr;gap:8px 36px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:24px}
 .total strong{display:block;font-size:68px;line-height:1;letter-spacing:-.04em}.total span,.call p,.note,.sub{color:var(--muted)}.call h2{font-size:26px}
-dl{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:16px 0 0;padding-top:20px;border-top:1px solid var(--line)}dt{font-size:14px;color:var(--muted)}dd{margin:0;font-size:20px;font-weight:650}dd.note{font-size:14px;font-weight:400}
+dl{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:16px 0 0;padding-top:20px;border-top:1px solid var(--line)}.wide{grid-column:1/-1}dt{font-size:14px;color:var(--muted)}dd{margin:0;font-size:20px;font-weight:650}dd.note{font-size:14px;font-weight:400}
 main section:not(.outlook,#intro){margin-top:40px}.legend{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:10px;font-size:14px}.legend span{display:flex;align-items:center;gap:6px}
 .legend i{width:12px;height:12px;border-radius:3px}.physics{background:var(--physics)}.ai{background:var(--ai)}.legend .mark{width:0;border-radius:0;border-left:2px dashed var(--ink)}
 #models{list-style:none;margin:12px 0 0;padding:0}#models li{display:grid;grid-template-columns:170px 1fr 64px;gap:12px;align-items:center;min-height:36px}

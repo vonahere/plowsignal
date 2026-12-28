@@ -25,6 +25,12 @@
       throw new UserError('The zip code lookup is not responding. Try again in a minute.');
     }
   }
+  async function loadOfficial(place) {
+    const url = (await getJson(`${cfg.pointsUrl}${place.lat.toFixed(4)},${place.lon.toFixed(4)}`)).properties.forecastGridData;
+    if (!url.startsWith('https://api.weather.gov/')) throw new Error('Unexpected forecast address');
+    const p = (await getJson(url)).properties;
+    return { snow: p.snowfallAmount, ice: p.iceAccumulation };
+  }
   const query = (p, extra) => new URLSearchParams({ latitude: p.lat, longitude: p.lon, forecast_days: 8, timeformat: 'unixtime', timezone: 'auto', precipitation_unit: 'inch', ...extra });
 
   async function load(zip) {
@@ -35,7 +41,8 @@
       const place = await lookupZip(zip);
       const fields = { hourly: 'snowfall,precipitation,temperature_2m,weather_code,wind_gusts_10m', temperature_unit: 'fahrenheit', wind_speed_unit: 'mph' };
       const separate = cfg.models.filter(m => m.from === 'ensemble');
-      // The alerts service can take 10+ seconds, so the forecast does not wait for it.
+      // The National Weather Service can take 10+ seconds, so the model forecast does not wait for it.
+      const official = loadOfficial(place).catch(() => null);
       const alerts = getJson(`${cfg.alertsUrl}?point=${place.lat.toFixed(4)},${place.lon.toFixed(4)}`).then(a => a.features, () => null);
       const [fc, ens, ...extras] = await Promise.allSettled([
         getJson(`${cfg.forecastUrl}?${query(place, { ...fields, models: cfg.models.filter(m => !m.from).map(m => m.id).join() })}`),
@@ -45,9 +52,10 @@
       if (mine !== request) return;
       if (fc.status === 'rejected') throw new UserError(fc.reason.status === 429 ? 'The forecast service has hit its request limit. Try again later.' : 'The forecast service is not responding. Try again in a minute.');
       const raw = extras.reduce((r, x, i) => x.status === 'fulfilled' ? engine.mergeModel(r, x.value, separate[i].id) : r, fc.value);
-      state = { place, now: Date.now() / 1000, fc: engine.parseForecast(raw, cfg.models), ens: ens.status === 'fulfilled' ? ens.value : null, alerts: undefined };
+      state = { place, now: Date.now() / 1000, fc: engine.parseForecast(raw, cfg.models), ens: ens.status === 'fulfilled' ? ens.value : null, alerts: undefined, official: undefined };
       store.set('ps-zip', zip); history.replaceState(null, '', `#${zip}`);
       $('result').hidden = false; setStatus(''); render();
+      official.then(o => { if (mine === request) { state.official = o; render(); } });
       alerts.then(list => { if (mine === request) { state.alerts = list; renderAlerts(); } });
     } catch (e) {
       if (mine !== request) return;
@@ -59,7 +67,7 @@
 
   const VERDICTS = {
     likely: t => `Likely to reach your ${t} in trigger`, split: t => `Could go either way on ${t} in`,
-    slight: t => `Slight chance of reaching ${t} in`, no: t => `Not expected to reach ${t} in`, unknown: () => 'Not enough model data'
+    disagree: t => `Forecasts disagree on ${t} in`, slight: t => `Slight chance of reaching ${t} in`, no: t => `Not expected to reach ${t} in`, unknown: () => 'Not enough model data'
   };
   const ICE = { high: 'High', possible: 'Possible', low: 'Low', unknown: 'No data' };
 
@@ -68,6 +76,8 @@
     const r = engine.windowRange(fc.times, now, hours);
     if (!r) { $('result').hidden = true; setStatus('This forecast is out of date. Search the zip code again.', true); return; }
     const s = engine.summarize(fc, r), curve = engine.cumulative(fc, r), ens = engine.ensembleChance(state.ens, cfg.ensembles, now, hours, trigger);
+    const from = fc.times[r.start] - 3600, to = fc.times[r.end - 1], o = state.official;
+    const nwsSnow = o ? engine.nwsTotal(o.snow, from, to) : null, nwsIce = o ? engine.nwsTotal(o.ice, from, to) : null;
     const ice = engine.iceRisk(fc, r), hit = engine.triggerTime(curve, trigger);
     const reach = s.rows.filter(x => x.total !== null && x.total >= trigger - 1e-6).length;
 
@@ -76,18 +86,26 @@
     document.title = `${place.name} ${place.zip} snow outlook | PlowSignal`;
     $('amount').textContent = inches(s.median);
     $('range').textContent = s.count ? `Models range ${range(s.min, s.max)}` : '';
-    $('verdict').textContent = VERDICTS[engine.verdict(s, ens, trigger)](trigger);
-    $('verdict-detail').textContent = `${reach} of ${s.count} models reach ${trigger} in within this time frame.`;
+    $('verdict').textContent = VERDICTS[engine.withOfficialSnow(engine.verdict(s, ens, trigger), nwsSnow, trigger)](trigger);
+    $('verdict-detail').textContent = `${reach} of ${s.count} models reach ${trigger} in within this time frame.${nwsSnow ? ` The National Weather Service forecasts ${inches(nwsSnow.total)}.` : ''}`;
     $('chance-label').textContent = `Chance of ${trigger} in or more`;
     const pct = ens && Math.round(ens.chance * 100);
     $('chance').textContent = !ens ? 'Unavailable' : ens.chance > 0 && pct < 1 ? '<1%' : `${pct}%`;
     $('chance-note').textContent = ens ? `From ${ens.members} ensemble runs` : 'Ensemble data did not load';
     $('when').textContent = hit ? `Around ${hourLabel(hit)}` : 'Not reached';
     $('when-note').textContent = 'Based on the middle forecast';
-    $('ice').textContent = ICE[ice.level];
+    $('ice').textContent = ICE[engine.withOfficialIce(ice.level, nwsIce && nwsIce.total)];
+    renderOfficial(nwsSnow, nwsIce);
     $('ice-note').textContent = ice.n ? `${ice.rain} of ${ice.n} models show freezing rain, ${ice.refreeze} show a refreeze` : '';
     $('compare').textContent = s.ai !== null && s.physics !== null ? `AI models point to ${inches(s.ai)}, traditional models to ${inches(s.physics)} (median of each group).` : '';
     renderModels(s, trigger); renderChart(curve, trigger); renderDays();
+  }
+
+  function renderOfficial(snow, ice) {
+    const iceText = !ice ? 'not available' : ice.total < 0.005 ? 'none' : `${ice.total.toFixed(2)} in`;
+    const until = [snow, ice].filter(x => x && !x.complete).map(x => x.until);
+    $('nws').textContent = state.official === undefined ? 'Loading...' : !state.official || (!snow && !ice) ? 'Not available right now' : `Snow: ${snow ? inches(snow.total) : 'not available'}. Ice buildup: ${iceText}.`;
+    $('nws-note').textContent = !snow && !ice ? '' : until.length ? `Amounts published only through ${hourLabel(Math.min(...until))}. Not part of the model total.` : 'Prepared by local forecasters. Not part of the model total.';
   }
 
   function renderAlerts() {

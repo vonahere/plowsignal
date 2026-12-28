@@ -6,10 +6,12 @@ PS.config = {
   forecastUrl: 'https://api.open-meteo.com/v1/forecast',
   ensembleUrl: 'https://ensemble-api.open-meteo.com/v1/ensemble',
   alertsUrl: 'https://api.weather.gov/alerts/active',
+  pointsUrl: 'https://api.weather.gov/points/',
   timeoutMs: 20000,
   models: [
     { id: 'ncep_nbm_conus', name: 'NBM', by: 'NOAA blend', kind: 'physics' },
     { id: 'gfs_hrrr', name: 'HRRR', by: 'NOAA short range', kind: 'physics' },
+    { id: 'ncep_rrfs_conus', name: 'RRFS', by: 'NOAA high detail', kind: 'physics' },
     { id: 'gfs_global', name: 'GFS', by: 'NOAA', kind: 'physics' },
     { id: 'ecmwf_ifs', name: 'ECMWF IFS', by: 'Europe', kind: 'physics' },
     { id: 'gem_seamless', name: 'GEM', by: 'Canada', kind: 'physics' },

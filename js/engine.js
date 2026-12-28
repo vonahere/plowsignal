@@ -117,11 +117,50 @@ PS.engine = (() => {
     return { level, n, rain, refreeze: re };
   }
 
+  // National Weather Service periods look like "2026-12-28T12:00:00+00:00/PT6H", with amounts in mm.
+  function nwsPeriod(validTime) {
+    const [from, length] = validTime.split('/');
+    const d = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(length || '');
+    const start = Date.parse(from) / 1000;
+    if (!d || !isNum(start)) return null;
+    return { start, end: start + (+d[1] || 0) * 86400 + (+d[2] || 0) * 3600 + (+d[3] || 0) * 60 };
+  }
+
+  // Inches between two times. A period only partly inside is counted by its share of hours.
+  // "until" is where the published amounts stop, which can be before the end of the time frame.
+  function nwsTotal(layer, from, to) {
+    let run = 0, until = null;
+    for (const v of (layer && layer.values) || []) {
+      const p = nwsPeriod(v.validTime);
+      if (!p || !isNum(v.value) || p.end <= from || p.start >= to) continue;
+      if (p.start > (until === null ? from : until)) break; // gap in the forecast
+      run += v.value / 25.4 * (Math.min(p.end, to) - Math.max(p.start, from)) / (p.end - p.start);
+      until = Math.min(p.end, to);
+    }
+    return until === null ? null : { total: run, until, complete: until >= to };
+  }
+
+  // An official ice forecast can raise the model estimate, never lower it.
+  function withOfficialIce(level, inches) {
+    if (!isNum(inches) || inches < 0.005) return level;
+    return inches >= 0.1 || level === 'high' ? 'high' : 'possible';
+  }
+
   function verdict(summary, ens, trigger) {
     if (!summary.count) return 'unknown';
     const share = summary.rows.filter(x => x.total !== null && x.total >= trigger - 1e-6).length / summary.count;
     const score = ens ? (share + ens.chance) / 2 : share;
     return score >= 0.65 ? 'likely' : score >= 0.35 ? 'split' : score >= 0.1 ? 'slight' : 'no';
+  }
+
+  // Flags when the official forecast and the models land on opposite sides of the trigger.
+  // A partial official total can prove the trigger is reached, but not that it is missed.
+  function withOfficialSnow(call, official, trigger) {
+    if (!official) return call;
+    const reaches = official.total >= trigger - 1e-6;
+    if (reaches && (call === 'no' || call === 'slight')) return 'disagree';
+    if (!reaches && official.complete && call === 'likely') return 'disagree';
+    return call;
   }
 
   function daily(fc, nowSec, count) {
@@ -145,5 +184,5 @@ PS.engine = (() => {
     });
   }
 
-  return { median, mergeModel, parseForecast, windowRange, total, summarize, cumulative, triggerTime, ensembleChance, iceRisk, verdict, daily };
+  return { median, mergeModel, parseForecast, windowRange, total, summarize, cumulative, triggerTime, ensembleChance, iceRisk, nwsTotal, withOfficialIce, withOfficialSnow, verdict, daily };
 })();

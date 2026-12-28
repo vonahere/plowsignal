@@ -23,7 +23,7 @@
   <p id="status" role="status" aria-live="polite"></p>
   <section id="intro">
     <h1>Know if it's going to hit your trigger.</h1>
-    <p>Enter a zip code to see predicted snow totals and ice risk from nine forecast models, including three AI models from Google, NOAA and Europe, side by side.</p>
+    <p>Enter a zip code to see predicted snow totals and ice risk from ten forecast models, including three AI models from Google, NOAA and Europe, side by side.</p>
   </section>
   <div id="result" hidden>
     <div id="alerts"></div>
@@ -43,6 +43,7 @@
         <div><dt id="chance-label"></dt><dd id="chance"></dd><dd class="note" id="chance-note"></dd></div>
         <div><dt>Trigger reached</dt><dd id="when"></dd><dd class="note" id="when-note"></dd></div>
         <div><dt>Ice risk</dt><dd id="ice"></dd><dd class="note" id="ice-note"></dd></div>
+        <div class="wide"><dt>Official National Weather Service forecast</dt><dd id="nws"></dd><dd class="note" id="nws-note"></dd></div>
       </dl>
     </section>
     <section>
@@ -67,11 +68,11 @@
     <h2>How to read this</h2>
     <p>The headline total is the median of every model that covers your full time frame. HRRR reaches less than two days ahead, so it only counts in the shorter views. The chance figure is the share of ensemble runs that reach your trigger. It is not adjusted for past accuracy.</p>
     <p>Google's WeatherNext 3 is shown as the average of its many runs, so it tends to smooth out the biggest and smallest totals. The older WeatherNext 2 supplies individual runs for the chance figure.</p>
-    <p>Totals are new snowfall, not depth on the ground. Snow ratios vary, so cold, fluffy snow can pile up higher than shown. Ice risk is estimated from air temperature and precipitation, not measured pavement temperature.</p>
+    <p>Totals are new snowfall, not depth on the ground. Snow ratios vary, so cold, fluffy snow can pile up higher than shown. Ice risk is estimated from air temperature and precipitation, not measured pavement temperature. It is raised when the National Weather Service forecasts ice buildup.</p>
     <p>Forecasts change. Check <a href="https://www.weather.gov">National Weather Service</a> warnings before sending crews out.</p>
   </section>
 </main>
-<footer class="wrap">Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), combined and summarized by PlowSignal. Alerts from the National Weather Service. Zip lookup by <a href="https://www.zippopotam.us/">Zippopotam.us</a>.</footer>
+<footer class="wrap">Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), combined and summarized by PlowSignal. Alerts and official forecast from the National Weather Service. Zip lookup by <a href="https://www.zippopotam.us/">Zippopotam.us</a>.</footer>
 <noscript>PlowSignal needs JavaScript to load forecasts.</noscript>
 <script src="js/config.js"></script><script src="js/engine.js"></script><script src="js/app.js"></script>
 </body>

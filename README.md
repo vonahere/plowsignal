@@ -10,10 +10,10 @@ Snow and ice outlook by US zip code, for snow contractors. Plain HTML, CSS and J
 
 | What | Source |
 |---|---|
-| Traditional models: NBM, HRRR, GFS, ECMWF IFS, GEM, ICON | Open-Meteo |
+| Traditional models: NBM, HRRR, RRFS, GFS, ECMWF IFS, GEM, ICON | Open-Meteo |
 | AI models: AIFS (ECMWF), AIGFS (NOAA), WeatherNext 3 (Google, run average) | Open-Meteo |
 | Chance of reaching the trigger: ECMWF ENS, GEFS, AIFS ENS, AIGEFS, WeatherNext 2 | Open-Meteo ensemble API |
-| Alerts | National Weather Service |
+| Alerts, official snow and ice amounts | National Weather Service |
 | Zip lookup | Zippopotam.us |
 
 ## Before a commercial launch
