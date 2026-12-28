@@ -15,13 +15,16 @@ PS.config = {
     { id: 'gem_seamless', name: 'GEM', by: 'Canada', kind: 'physics' },
     { id: 'icon_seamless', name: 'ICON', by: 'Germany', kind: 'physics' },
     { id: 'ecmwf_aifs025_single', name: 'AIFS', by: 'ECMWF', kind: 'ai' },
-    { id: 'ncep_aigfs025', name: 'AIGFS', by: 'NOAA', kind: 'ai' }
+    { id: 'ncep_aigfs025', name: 'AIGFS', by: 'NOAA', kind: 'ai' },
+    // Published only as the average of its runs, and only by the ensemble API.
+    { id: 'google_weathernext3_ensemble_mean', name: 'WeatherNext 3', by: 'Google', kind: 'ai', from: 'ensemble' }
   ],
   // suffix = how each system's members are labelled in the combined response
   ensembles: [
     { id: 'ecmwf_ifs025', suffix: 'ecmwf_ifs025_ensemble', name: 'ECMWF ENS' },
     { id: 'gfs025', suffix: 'ncep_gefs025', name: 'GEFS' },
     { id: 'ecmwf_aifs025', suffix: 'ecmwf_aifs025_ensemble', name: 'AIFS ENS (AI)' },
-    { id: 'ncep_aigefs025', suffix: 'ncep_aigefs025', name: 'AIGEFS (AI)' }
+    { id: 'ncep_aigefs025', suffix: 'ncep_aigefs025', name: 'AIGEFS (AI)' },
+    { id: 'google_weathernext2_ensemble', suffix: 'google_weathernext2_ensemble', name: 'WeatherNext 2 (AI)' }
   ]
 };

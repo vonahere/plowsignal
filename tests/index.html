@@ -22,6 +22,8 @@ const c = E.cumulative(f, day);
 eq('curve ends at the total', [c.length, c[23].mid], [24, 4.5]);
 eq('trigger time', E.triggerTime(c, 1.5), times[8]); eq('trigger not reached', E.triggerTime(c, 9), null);
 const raw = { hourly: { time: times, snowfall_big: fill(1), snowfall_member01_big: fill(1), snowfall_member02_big: fill(1), snowfall_small: fill(0) } };
+const merged = E.mergeModel({ hourly: { time: [1, 2, 3] } }, { hourly: { time: [2, 3, 4], snowfall: [20, 30, 40] } }, 'g');
+eq('separate model lines up by hour', merged.hourly.snowfall_g, [null, 20, 30]);
 eq('ensembles weighted equally', E.ensembleChance(raw, [{ suffix: 'big' }, { suffix: 'small' }], T0, 24, 2), { chance: 0.5, members: 4, systems: 2 });
 eq('missing ensemble', E.ensembleChance(null, [], T0, 24, 2), null);
 eq('dry cold is low ice risk', E.iceRisk(fc(model('a', fill(0))), day).level, 'low');

@@ -11,6 +11,16 @@ PS.engine = (() => {
     return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
   }
 
+  // Adds a model fetched on its own, matching hours by timestamp.
+  function mergeModel(raw, extra, id) {
+    const at = new Map(extra.hourly.time.map((t, i) => [t, i]));
+    const hourly = { ...raw.hourly };
+    for (const [key, values] of Object.entries(extra.hourly)) {
+      if (key !== 'time') hourly[`${key}_${id}`] = raw.hourly.time.map(t => at.has(t) ? values[at.get(t)] : null);
+    }
+    return { ...raw, hourly };
+  }
+
   function parseForecast(raw, models) {
     const h = raw.hourly;
     const pick = (v, id) => h[`${v}_${id}`] || [];
@@ -135,5 +145,5 @@ PS.engine = (() => {
     });
   }
 
-  return { median, parseForecast, windowRange, total, summarize, cumulative, triggerTime, ensembleChance, iceRisk, verdict, daily };
+  return { median, mergeModel, parseForecast, windowRange, total, summarize, cumulative, triggerTime, ensembleChance, iceRisk, verdict, daily };
 })();

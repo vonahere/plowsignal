@@ -33,14 +33,18 @@
     setStatus(`Loading forecasts for ${zip}...`);
     try {
       const place = await lookupZip(zip);
-      const [fc, ens, alerts] = await Promise.allSettled([
-        getJson(`${cfg.forecastUrl}?${query(place, { hourly: 'snowfall,precipitation,temperature_2m,weather_code,wind_gusts_10m', temperature_unit: 'fahrenheit', wind_speed_unit: 'mph', models: cfg.models.map(m => m.id).join() })}`),
+      const fields = { hourly: 'snowfall,precipitation,temperature_2m,weather_code,wind_gusts_10m', temperature_unit: 'fahrenheit', wind_speed_unit: 'mph' };
+      const separate = cfg.models.filter(m => m.from === 'ensemble');
+      const [fc, ens, alerts, ...extras] = await Promise.allSettled([
+        getJson(`${cfg.forecastUrl}?${query(place, { ...fields, models: cfg.models.filter(m => !m.from).map(m => m.id).join() })}`),
         getJson(`${cfg.ensembleUrl}?${query(place, { hourly: 'snowfall', models: cfg.ensembles.map(m => m.id).join() })}`),
-        getJson(`${cfg.alertsUrl}?point=${place.lat.toFixed(4)},${place.lon.toFixed(4)}`)
+        getJson(`${cfg.alertsUrl}?point=${place.lat.toFixed(4)},${place.lon.toFixed(4)}`),
+        ...separate.map(m => getJson(`${cfg.ensembleUrl}?${query(place, { ...fields, models: m.id })}`))
       ]);
       if (mine !== request) return;
       if (fc.status === 'rejected') throw new UserError(fc.reason.status === 429 ? 'The forecast service has hit its request limit. Try again later.' : 'The forecast service is not responding. Try again in a minute.');
-      state = { place, now: Date.now() / 1000, fc: engine.parseForecast(fc.value, cfg.models), ens: ens.status === 'fulfilled' ? ens.value : null, alerts: alerts.status === 'fulfilled' ? alerts.value.features : null };
+      const raw = extras.reduce((r, x, i) => x.status === 'fulfilled' ? engine.mergeModel(r, x.value, separate[i].id) : r, fc.value);
+      state = { place, now: Date.now() / 1000, fc: engine.parseForecast(raw, cfg.models), ens: ens.status === 'fulfilled' ? ens.value : null, alerts: alerts.status === 'fulfilled' ? alerts.value.features : null };
       store.set('ps-zip', zip); history.replaceState(null, '', `#${zip}`);
       $('result').hidden = false; setStatus(''); render();
     } catch (e) {
@@ -97,7 +101,7 @@
     const top = Math.max(trigger * 1.25, s.max || 0);
     $('models').replaceChildren(...s.rows.map(x => {
       const li = el('li', {}, el('span', {}, x.name, el('small', { textContent: x.by })));
-      if (x.total === null) { li.append(el('span', { className: 'none', textContent: x.partial ? `${inches(x.partial.total)} through ${hourLabel(x.partial.until)}, where its data ends. Not counted.` : 'No data for this location' })); return li; }
+      if (x.total === null) { li.append(el('span', { className: 'none', textContent: x.partial ? `${inches(x.partial.total)} through ${hourLabel(x.partial.until)}, where its data ends. Not counted.` : 'No data available' })); return li; }
       const bar = el('i', { className: x.kind }), mark = el('u');
       bar.style.width = `${x.total / top * 100}%`; mark.style.left = `${trigger / top * 100}%`;
       li.append(el('span', { className: 'track', title: `${x.name}: ${inches(x.total)}` }, bar, mark), el('b', { textContent: inches(x.total) }));
